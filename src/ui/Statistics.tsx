@@ -98,12 +98,12 @@ export function Statistics({ model, onSetup }: { model: Model; onSetup: () => vo
           <Findings sum={sum} before={before} lengths={lengths} edges={edges} s={s} />
           {sum.watchedSeconds > 0 && (
             <section>
-              <h2>Where the time goes</h2>
+              <h2>Time by speed</h2>
               <Shares rows={bandShares(sum.bands, s)} />
             </section>
           )}
           <section>
-            <h2>When you drive</h2>
+            <h2>Driving by hour of the week</h2>
             <WeekGrid week={week} format={(minutes) => duration(minutes * 60)} />
           </section>
           {lengths.filter((g) => g.trips > 0).length > 1 && (
@@ -194,7 +194,7 @@ function Findings({ sum, before, lengths, edges, s }: {
   if (lines.length === 0) return null;
   return (
     <section>
-      <h2>What stands out</h2>
+      <h2>Driving habits</h2>
       <ul className="findings">
         {lines.map((text) => (
           <li key={text}>{text}</li>

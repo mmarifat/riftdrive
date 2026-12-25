@@ -3,11 +3,11 @@ import { connectSim } from './browser-check';
 import { actAsHeadUnit, HEAD_UNIT_APPS } from './fake-android';
 
 /** Prepares a browser tab for looking at the home screen. Used by no part of the app. */
-export async function look({ live = false, speed = 100, many = false, access = true, home = true } = {}) {
+export async function look({ live = false, speed = 100, many = false, access = true, home = true, song = undefined as string | undefined } = {}) {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   await wait(300);
   [...document.querySelectorAll('button')].find((b) => b.textContent === 'Get started')?.click();
-  const unit = await actAsHeadUnit(launcher, { isHome: home, canSeeMusic: access });
+  const unit = await actAsHeadUnit(launcher, { isHome: home, canSeeMusic: access, ...(song && { music: { playing: true, title: song, artist: 'The Example Band', owner: 'com.syu.music' } }) });
   if (live) {
     const { model } = await connectSim(speed, false);
     if (many) model.change({ shortcuts: HEAD_UNIT_APPS.slice(0, 7).map((a) => a.id) });

@@ -53,7 +53,7 @@ export function TripCharts({ samples, trip, settings, fuelFactor }: { samples: S
 
   return (
     <section>
-      <h2>The drive, moment by moment</h2>
+      <h2>Charts of this trip</h2>
       <p className="soft chart-hint">
         {picked ? `At ${clock(startedAt + picked[0] * 1000)}` : `Touch a chart to read a moment.${events.length ? ' Triangles mark hard braking and acceleration.' : ''}`}
       </p>

@@ -9,13 +9,19 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.media.MediaMetadata;
 import android.media.browse.MediaBrowser;
 import android.media.session.MediaController;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.core.content.ContextCompat;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /** What a phone plays over Bluetooth. Head units tell it in different ways, and none of these needs a permission. */
@@ -31,6 +37,8 @@ final class PhoneSong {
 
     /** The Bluetooth app on AutoChips head units, such as the 8227L, announces the song and whether it plays. */
     private static final String AUTOCHIPS = "com.autochips.bluetooth.avrcpct.AvrcpCtPlayerUtility.action.";
+    private static final Pattern TITLE = Pattern.compile("(?:(?<!sub|album|album_)title|(?:song|track|music)_?name)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ARTIST = Pattern.compile("(?:(?<!album|album_)artist|singer)(?:_?name)?$", Pattern.CASE_INSENSITIVE);
     private static final String BROWSER = "android.media.browse.MediaBrowserService";
 
     String title;
@@ -43,7 +51,11 @@ final class PhoneSong {
     private final Listener listener;
     private MediaBrowser browser;
     private boolean isListening;
+    private boolean hasLooked;
     private int messages;
+    /** What this device's Bluetooth apps may announce, and the announcements that came: names and labels, never contents. */
+    private Set<String> names = new TreeSet<>();
+    private final Set<String> heard = new LinkedHashSet<>();
 
     PhoneSong(Context context, Listener listener) {
         this.context = context;
@@ -53,24 +65,31 @@ final class PhoneSong {
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context ignored, Intent intent) {
+            messages++;
             Map<String, Object> extras = new HashMap<>();
             try {
                 Bundle bundle = intent.getExtras();
                 if (bundle != null) for (String key : bundle.keySet()) extras.put(key, bundle.get(key));
             } catch (RuntimeException error) {
-                return; // not readable, so not from the Bluetooth app
+                note(intent.getAction() + " (not readable)");
+                return;
             }
-            messages++;
+            note(intent.getAction() + " " + new TreeSet<>(extras.keySet()));
             read(extras);
         }
     };
 
     void read(Map<String, Object> extras) {
+        String before = title + "\n" + artist + "\n" + isPlaying;
         for (Map.Entry<String, Object> extra : extras.entrySet()) {
             String key = extra.getKey();
             Object value = extra.getValue();
-            if (key.endsWith("MEDIA_TITLE")) title = words(value);
-            else if (key.endsWith("MEDIA_ARTIST")) artist = words(value);
+            if (value instanceof MediaMetadata) {
+                MediaMetadata track = (MediaMetadata) value;
+                title = words(track.getText(MediaMetadata.METADATA_KEY_TITLE));
+                artist = words(track.getText(MediaMetadata.METADATA_KEY_ARTIST));
+            } else if (TITLE.matcher(key).find() && isText(value)) title = words(value);
+            else if (ARTIST.matcher(key).find() && isText(value)) artist = words(value);
             else if (key.endsWith("PLAYBACK_STATUS") && value instanceof Number) {
                 boolean plays = ((Number) value).intValue() == 1;
                 if (plays == isPlaying) continue;
@@ -78,7 +97,16 @@ final class PhoneSong {
                 listener.onPlaying(plays);
             }
         }
-        listener.onSong();
+        // Some apps repeat themselves every second.
+        if (!before.equals(title + "\n" + artist + "\n" + isPlaying)) listener.onSong();
+    }
+
+    private static boolean isText(Object value) {
+        return value == null || value instanceof CharSequence;
+    }
+
+    private void note(String line) {
+        if (heard.size() < 12) heard.add(line);
     }
 
     private static String words(Object value) {
@@ -93,6 +121,7 @@ final class PhoneSong {
             ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED);
             isListening = true;
         }
+        look();
         ComponentName service = browser == null ? service() : null;
         if (service == null) return;
         browser = new MediaBrowser(context, service, new MediaBrowser.ConnectionCallback() {
@@ -114,6 +143,31 @@ final class PhoneSong {
         } catch (RuntimeException error) {
             browser = null;
         }
+    }
+
+    /** Reading the Bluetooth apps takes a few seconds on a slow head unit, so it happens once and beside everything else. */
+    private void look() {
+        if (hasLooked || Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return;
+        hasLooked = true;
+        Handler main = new Handler(Looper.getMainLooper());
+        Thread reader = new Thread(() -> {
+            Set<String> found = new TreeSet<>();
+            for (PackageInfo each : context.getPackageManager().getInstalledPackages(0)) {
+                boolean isBuiltIn = (each.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                if (isBuiltIn && BLUETOOTH_APP.matcher(each.packageName).find()) Announcements.find(each.applicationInfo, found);
+            }
+            main.post(() -> listenFor(found));
+        }, "bluetooth-apps");
+        reader.setPriority(Thread.MIN_PRIORITY);
+        reader.start();
+    }
+
+    private void listenFor(Set<String> found) {
+        names = found;
+        if (!isListening || found.isEmpty()) return;
+        IntentFilter filter = new IntentFilter();
+        for (String name : found) if (!name.startsWith(AUTOCHIPS + "ACTION_")) filter.addAction(name);
+        if (filter.countActions() > 0) ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED);
     }
 
     /** Only what came with the device counts. Any other app could call itself Bluetooth. */
@@ -144,6 +198,17 @@ final class PhoneSong {
         return "Android " + Build.VERSION.RELEASE + " (" + Build.VERSION.SDK_INT + "), " + Build.MODEL + ", " + Build.ID +
             "\nBluetooth apps:" + (apps.length() == 0 ? " none" : apps) +
             "\nMusic service: " + (service == null ? "none" : service.flattenToShortString() + (session == null ? ", no answer" : ", connected")) +
-            "\nSong messages: " + messages;
+            "\nSong messages: " + messages + lines(heard, 6) +
+            "\nCould announce: " + (names.isEmpty() ? "nothing found" : names.size() + lines(names, 14));
+    }
+
+    private static String lines(Set<String> all, int most) {
+        StringBuilder text = new StringBuilder();
+        int count = 0;
+        // Dotted names first: most announcements have one, while names in capitals are often something else.
+        for (boolean isDotted : new boolean[] { true, false }) {
+            for (String each : all) if (each.contains(".") == isDotted && count++ < most) text.append("\n  ").append(each);
+        }
+        return text.toString();
     }
 }

@@ -141,17 +141,29 @@ function NowPlaying({ model, launcher, onOpen }: { model: Model; launcher: Launc
 }
 
 function NoName({ launcher }: { launcher: Launcher }) {
-  const [details, setDetails] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState('Looking…');
+  useEffect(() => {
+    if (!open) return;
+    const read = () => void launcher.musicDetails().then(setDetails, () => setDetails('No details.'));
+    read();
+    const timer = setInterval(read, 2000);
+    return () => clearInterval(timer);
+  }, [open, launcher]);
   return (
     <>
-      <button className="quiet" onClick={() => void launcher.musicDetails().then(setDetails, () => setDetails('No details.'))}>
+      <button className="quiet" onClick={() => setOpen(true)}>
         Why no song name?
       </button>
-      {details !== null && (
-        <Dialog title="No song name yet" onClose={() => setDetails(null)}>
-          <p>The name comes from this head unit’s own Bluetooth app. Skip to the next song first, because some only announce a new one.</p>
-          <p>If it stays empty, these details help to add support for this head unit. They do not name your phone or your music.</p>
-          <pre>{details}</pre>
+      {open && (
+        <Dialog title="No song name yet" onClose={() => setOpen(false)}>
+          <p>RiftDrive can only show the name if this head unit’s own Bluetooth app passes it on. So far it has not. There is nothing to set here.</p>
+          <p>Let a song play and tap Next, because some head units only announce a new song. The name then appears by itself.</p>
+          <button className="secondary" onClick={() => void launcher.control('next').catch(() => undefined)}>
+            Next song
+          </button>
+          <p>Still no name? Photograph the lines below and add the photo to an issue on GitHub. They show what this head unit announces, and name neither your phone nor your music.</p>
+          <pre className="details">{details}</pre>
         </Dialog>
       )}
     </>

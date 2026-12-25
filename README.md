@@ -7,11 +7,21 @@ It was written for a 2006 Honda Jazz and has also been connected to a 2013 Honda
 <p>
   <img src="docs/start.jpg" width="24%" alt="Start screen with the past seven days" />
   <img src="docs/drive.jpg" width="24%" alt="Speed, rev counter, coolant, battery and engine effort while driving" />
-  <img src="docs/statistics.jpg" width="24%" alt="Statistics for 30 days, in light colours" />
+  <img src="docs/readings.jpg" width="24%" alt="Every live reading the car offers, each with a small chart" />
+  <img src="docs/codes.jpg" width="24%" alt="A fault code in plain words, with what to check first" />
 </p>
-<img src="docs/head-unit.jpg" width="74%" alt="The driving screen on a head unit" />
+<p>
+  <img src="docs/trip.jpg" width="24%" alt="One trip with its time by speed and its charts" />
+  <img src="docs/statistics.jpg" width="24%" alt="Statistics for 30 days" />
+  <img src="docs/care.jpg" width="24%" alt="Service intervals by distance and date" />
+  <img src="docs/colours.jpg" width="24%" alt="The light and dark colour sets" />
+</p>
+<p>
+  <img src="docs/head-unit.jpg" width="49%" alt="The driving screen on a head unit" />
+  <img src="docs/head-unit-home.jpg" width="49%" alt="The home screen on a head unit, with the music that is playing" />
+</p>
 
-The car, trips and fault code in these pictures are made up.
+The car, trips, services, fault code and song in these pictures are made up.
 
 ## What it does
 
@@ -69,7 +79,7 @@ These adapters have a fixed PIN and answer anyone nearby, so unplug yours when y
 Under **Setup**, tap **Use RiftDrive as the home screen** and confirm Android's question. RiftDrive then opens when the head unit starts and when you press Home. The old home screen stays installed, and the same place in Setup switches back to it.
 
 - The home screen starts with shortcuts to your maps, music, phone and radio apps, if it recognises them. **All apps** lists the rest, and the pencil there lets you pick up to seven.
-- The music appears while something plays, including what your phone sends over Bluetooth if the head unit reports it to Android. It goes away a minute after it stops. To see the song and cover, tap **Show song names** there or under Setup and give RiftDrive notification access. It does not read your notifications. While a phone is connected for music, the buttons control the phone, except when RiftDrive can see that an app on the head unit is playing. The name of a song from a phone shows only if the head unit passes it on.
+- The music appears while something plays, including what your phone sends over Bluetooth if the head unit reports it to Android. It goes away a minute after it stops. To see the song and cover, tap **Show song names** there or under Setup and give RiftDrive notification access. It does not read your notifications. While a phone is connected for music, the buttons control the phone, except when RiftDrive can see that an app on the head unit is playing. The name of a song from a phone shows only if the head unit's own Bluetooth app announces it. Each maker does that differently, so on Android 8 and older RiftDrive looks in that app's program file for the announcements it can make, and listens for them.
 - Some head units lock their home screen. If Android keeps opening the old one, tap **Open home app settings** under Setup and pick RiftDrive there.
 - It has been tried on one head unit so far, an 8227L with Android 6. Play, pause, next and previous work there. Whether song names show is not confirmed yet.
 
@@ -157,7 +167,7 @@ RiftDrive is a React and TypeScript app inside [Capacitor](https://capacitorjs.c
 | `bun run apk` | Builds `release/riftdrive.apk` (needs zsh, JDK 21 and the Android SDK) |
 | `bun run ios` | Builds the iPhone project and opens Xcode |
 | `bun scripts/licences.mjs` | Lists the licences of the libraries in the app; every build runs it |
-| `bun design/make-icons.tsx` | Redraws the app icons from the logo (needs a Mac) |
+| `bun design/make-icons.tsx` | Redraws the app icons and the start-up picture from the logo (needs a Mac) |
 
 `src/obd` talks to the car, `src/transport` holds the Bluetooth connections, `src/track` does cars, trips, servicing and warnings, and `src/ui` is the interface. `test/sim.ts` is the simulated car the tests use; it is not part of the app.
 

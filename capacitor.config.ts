@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   appId: 'dev.mmarifat.riftdrive',
   appName: 'RiftDrive',
   webDir: 'dist',
-  backgroundColor: '#080706',
+  backgroundColor: '#1a100a',
   ios: { contentInset: 'never', scrollEnabled: false },
   android: {
     // Below this the head unit's Android System WebView is too old to draw the app.

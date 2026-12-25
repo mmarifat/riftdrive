@@ -345,7 +345,7 @@ p { max-width: 68ch; }
 .about summary { font-weight: 560; text-decoration: none; min-height: 54px; }
 .about details { border-bottom: 1px solid var(--line); }
 .about details > :not(summary) { padding-bottom: 14px; color: var(--soft); }
-.about pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.about pre, pre.details { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .rows svg { flex: none; color: var(--soft); transform: rotate(180deg); }
 
 /* Everything that belongs together sits on one see-through tile */

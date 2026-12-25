@@ -131,7 +131,7 @@ function TripDetail({ model, trip, onBack }: { model: Model; trip: Trip; onBack:
       </dl>
       {trip.bands && (
         <section>
-          <h2>Where the time went</h2>
+          <h2>Time by speed</h2>
           <Shares rows={bandShares(trip.bands, s)} />
         </section>
       )}
