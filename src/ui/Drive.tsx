@@ -5,7 +5,7 @@ import { isPartial } from '../track/handled';
 import { dueState, firstLimit } from '../track/care';
 import type { Gearbox } from '../track/cars';
 import { buckets, totals, within } from '../track/stats';
-import type { Screen } from './App';
+import type { Screen } from './screens';
 import { Logo } from './Badge';
 import { dueText } from './Care';
 import { Sparkline } from './charts';

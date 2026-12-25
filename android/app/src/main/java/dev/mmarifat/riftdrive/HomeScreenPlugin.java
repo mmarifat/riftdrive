@@ -265,6 +265,7 @@ public class HomeScreenPlugin extends Plugin {
         @Override
         public void run() {
             unnamed.look(hasUnnamedSound(), SystemClock.elapsedRealtime());
+            song.retry();
             tellMusic(false);
             main.postDelayed(this, LISTEN_MS);
         }
@@ -360,7 +361,10 @@ public class HomeScreenPlugin extends Plugin {
         MediaMetadata track = player == null ? null : player.getMetadata();
         boolean playing = player == null ? unnamed.isPlaying() : isPlaying(player);
         isShownPlaying = playing;
-        String title = text(track, MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE);
+        boolean fromPhone = player == null && (hasPhone() || song.isPlaying);
+        boolean isPhoneMusic = fromPhone || isPhones(player) || (song.isPlaying && title(track) == null);
+        if (isPhoneMusic && song.title == null && title(track) == null) track = phoneTrack(track);
+        String title = title(track);
         String artist = text(track, MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
         String owner = player == null ? null : player.getPackageName();
         Bitmap cover = track == null ? null : cover(track);
@@ -368,12 +372,11 @@ public class HomeScreenPlugin extends Plugin {
         // Android hands out a new copy of the cover each time, so the picture itself cannot be compared.
         String album = text(track, MediaMetadata.METADATA_KEY_ALBUM);
         String size = cover == null ? "" : cover.getWidth() + "x" + cover.getHeight();
-        boolean fromPhone = player == null && (hasPhone() || song.isPlaying);
-        if (title == null && (fromPhone || isPhones(player))) {
+        if (title == null && isPhoneMusic) {
             title = song.title;
             artist = song.artist;
         }
-        String now = playing + "\n" + fromPhone + "\n" + title + "\n" + artist + "\n" + album + "\n" + owner + "\n" + size;
+        String now = playing + "\n" + isPhoneMusic + "\n" + title + "\n" + artist + "\n" + album + "\n" + owner + "\n" + size;
         if (!always && now.equals(lastTrack)) return;
         if (!now.equals(lastTrack)) lastCover = cover == null ? null : encode(shrink(cover), Bitmap.CompressFormat.JPEG);
         lastTrack = now;
@@ -382,16 +385,26 @@ public class HomeScreenPlugin extends Plugin {
         music.put("title", title);
         music.put("artist", artist);
         music.put("owner", owner);
-        music.put("fromPhone", fromPhone);
+        music.put("fromPhone", isPhoneMusic);
         music.put("image", lastCover);
         notifyListeners("music", music);
+    }
+
+    /** Some Bluetooth apps give the song but never say that it plays, so they are not picked as the player. */
+    private MediaMetadata phoneTrack(MediaMetadata otherwise) {
+        for (MediaController each : players) if (isPhones(each) && title(each.getMetadata()) != null) return each.getMetadata();
+        return otherwise;
+    }
+
+    private static String title(MediaMetadata track) {
+        return text(track, MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE);
     }
 
     private static String text(MediaMetadata track, String... keys) {
         if (track == null) return null;
         for (String key : keys) {
-            CharSequence value = track.getText(key);
-            if (value != null && value.length() > 0) return value.toString();
+            String value = PhoneSong.words(track.getText(key));
+            if (value != null) return value;
         }
         return null;
     }
@@ -492,15 +505,17 @@ public class HomeScreenPlugin extends Plugin {
     }
 
     /** The Bluetooth app itself, which only passes on what the phone plays. */
-    private static boolean isPhones(MediaController each) {
-        return each != null && PhoneSong.BLUETOOTH_APP.matcher(each.getPackageName()).find();
+    private boolean isPhones(MediaController each) {
+        return each != null && song.isBluetooth(each.getPackageName());
     }
 
     @PluginMethod
     public void musicDetails(PluginCall call) {
         main.post(() -> {
             StringBuilder names = new StringBuilder();
-            for (MediaController each : players) names.append("\n").append(each.getPackageName()).append(each.getMetadata() == null ? ", no song" : ", song");
+            for (MediaController each : players) {
+                names.append("\n  ").append(each.getPackageName()).append(isPlaying(each) ? ", playing" : ", not playing").append(title(each.getMetadata()) == null ? ", no name" : ", has a name");
+            }
             JSObject result = new JSObject();
             result.put("text", song.details() + "\nRemote control: " + (phone() != null ? "yes" : hasPhone() ? "phone only" : "no") + "\nPlayers:" + (names.length() == 0 ? " none" : names));
             call.resolve(result);
@@ -547,7 +562,7 @@ public class HomeScreenPlugin extends Plugin {
         boolean isSent = false;
         for (ResolveInfo found : getContext().getPackageManager().queryBroadcastReceivers(new Intent(Intent.ACTION_MEDIA_BUTTON), 0)) {
             String owner = found.activityInfo.packageName;
-            if (!PhoneSong.BLUETOOTH_APP.matcher(owner).find()) continue;
+            if (!song.isBluetooth(owner)) continue;
             for (int way : new int[] { KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP }) {
                 Intent press = new Intent(Intent.ACTION_MEDIA_BUTTON)
                     .setComponent(new ComponentName(owner, found.activityInfo.name))

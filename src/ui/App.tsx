@@ -13,19 +13,11 @@ import { Drive, ViewSwitch, type View } from './Drive';
 import { speedUnit, toShown } from './format';
 import { paintHeader } from './header';
 import { HomeScreen, HomeTitle } from './HomeScreen';
-import { Dialog, Icon, type IconName } from './parts';
+import { Dialog, Icon } from './parts';
+import { entriesFor, isAboutCar, SCREENS, type Screen } from './screens';
 import { Setup } from './Setup';
 import { themeFor, useScheme } from './themes';
 import { Trips } from './Trips';
-
-export type Screen = 'home' | 'drive' | 'codes' | 'trips' | 'care' | 'setup';
-const SCREENS: [Screen & IconName, string][] = [
-  ['drive', 'Drive'],
-  ['codes', 'Health'],
-  ['trips', 'Trips'],
-  ['care', 'Care'],
-  ['setup', 'Setup'],
-];
 
 export function App() {
   const model = useModel();
@@ -33,6 +25,8 @@ export function App() {
   const isHome = launcher.state?.isHome ?? false;
   const [chosen, setScreen] = useState<Screen | null>(null);
   const screen = chosen === 'home' && !isHome ? 'drive' : (chosen ?? (isHome ? 'home' : 'drive'));
+  /** The owner looks at the car's records without the adapter. */
+  const [isCarOpen, setCarOpen] = useState(false);
   const [isListing, setListing] = useState(false);
   const [view, setView] = useState<View>('drive');
   const [choosing, setChoosing] = useState(false);
@@ -42,6 +36,7 @@ export function App() {
     const goHome = () => {
       closeDialogs();
       setScreen('home');
+      setCarOpen(false);
       setMenu(false);
       setListing(false);
     };
@@ -50,13 +45,20 @@ export function App() {
       if (!closeDialogs()) goHome();
     };
   }, [launcher]);
+  const { isLinked } = model;
+  // Nothing is left to see on Drive once the adapter is gone for good.
+  useEffect(() => {
+    if (isLinked || !isHome || screen !== 'drive') return;
+    setScreen('home');
+    setCarOpen(false);
+  }, [isLinked, isHome]);
 
   if (model.failure) throw model.failure;
   if (!model.ready) return null;
   if (model.isNew) return <Welcome model={model} />;
   const openConnect = () => setChoosing(true);
   const codeCount = model.openCodes.length;
-  const isDriving = screen === 'drive' && model.isLinked;
+  const isDriving = screen === 'drive' && isLinked;
   // On its side, the screen can give the sidebar's room to the car. A button brings it back.
   const isAway = isDriving && model.settings.hidesSidebar;
   const badge = codeCount > 0 && (
@@ -66,18 +68,18 @@ export function App() {
   );
   const go = (to: Screen) => {
     setScreen(to);
+    if (to !== 'setup') setCarOpen(isAboutCar(to));
     setMenu(false);
     setListing(false);
   };
-  const screens: typeof SCREENS = isHome ? [['home', 'Home'], ...SCREENS] : SCREENS;
 
   return (
-    <div className="shell" data-screen={screen} data-over={model.isSpeeding || undefined} data-start={(screen === 'drive' && !model.isLinked) || undefined} data-driving={isDriving || undefined} data-away={isAway || undefined} data-menu={menu || undefined}>
+    <div className="shell" data-screen={screen} data-over={model.isSpeeding || undefined} data-start={(screen === 'drive' && !isLinked) || undefined} data-driving={isDriving || undefined} data-away={isAway || undefined} data-menu={menu || undefined}>
       <Backdrop />
       <nav className="nav" aria-label="Screens">
-        {screens.map(([id, label]) => (
+        {entriesFor({ isHome, isLinked, isCarOpen }).map(({ id, label, icon }) => (
           <button key={id} className="nav-item" aria-current={screen === id ? 'page' : undefined} title={label} onClick={() => go(id)}>
-            <Icon name={id} size={28} />
+            <Icon name={icon ?? id} size={28} />
             <span>{label}</span>
             {id === 'codes' && badge}
           </button>
@@ -85,14 +87,14 @@ export function App() {
       </nav>
       {isAway && menu && <button className="menu-away" aria-label="Close the menu" onClick={() => setMenu(false)} />}
       <main className="main">
-        <TopBar model={model} tight={screen === 'drive'} onConnect={openConnect}>
+        <TopBar model={model} tight={screen === 'drive'} isPlain={screen === 'home' && !isLinked} onConnect={openConnect}>
           {isAway && (
             <button className="icon-button menu-button" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(true)}>
               <Icon name="menu" />
               {badge}
             </button>
           )}
-          {screen === 'home' ? <HomeTitle /> : isDriving ? <ViewSwitch view={view} onChange={setView} /> : <h2>{screen === 'drive' ? '' : SCREENS.find(([id]) => id === screen)![1]}</h2>}
+          {screen === 'home' ? <HomeTitle /> : isDriving ? <ViewSwitch view={view} onChange={setView} /> : <h2>{screen === 'drive' ? '' : SCREENS.find(({ id }) => id === screen)!.label}</h2>}
         </TopBar>
         {model.alerts.map((alert) => (
           <div key={alert.id} className={`alert ${alert.level}`} role="alert">
@@ -131,7 +133,7 @@ function closeDialogs(): boolean {
 }
 
 /** One slim row on every screen: where you are, whether the car is connected, and light or dark. */
-function TopBar({ model, tight, onConnect, children }: { model: Model; tight: boolean; onConnect: () => void; children: ReactNode }) {
+function TopBar({ model, tight, isPlain, onConnect, children }: { model: Model; tight: boolean; isPlain: boolean; onConnect: () => void; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { session, settings } = model;
   const state = session?.state ?? 'off';
@@ -156,7 +158,7 @@ function TopBar({ model, tight, onConnect, children }: { model: Model; tight: bo
             Over {Math.round(toShown(settings.speedLimit, settings))} {speedUnit(settings)}
           </span>
         </span>
-      ) : !model.isLinked && tight ? null : (
+      ) : isPlain || (!model.isLinked && tight) ? null : (
         <button className="link-chip" data-state={model.isResting ? 'resting' : state} onClick={session ? () => setOpen(true) : model.isResting ? () => model.wake() : onConnect} aria-label={label}>
           <i aria-hidden="true" />
           <span>{label}</span>

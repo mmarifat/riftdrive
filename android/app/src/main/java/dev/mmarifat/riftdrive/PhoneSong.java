@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -16,11 +17,19 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 
@@ -33,12 +42,16 @@ final class PhoneSong {
         void onPlaying(boolean isPlaying);
     }
 
-    static final Pattern BLUETOOTH_APP = Pattern.compile("bluetooth|\\bbt|btmusic", Pattern.CASE_INSENSITIVE);
+    static final Pattern BLUETOOTH_APP = Pattern.compile("bluetooth|\\bbt|btmusic|gocsdk", Pattern.CASE_INSENSITIVE);
+    /** What the app is called on screen, in English or Chinese, when its package has a name of another kind. */
+    static final Pattern BLUETOOTH_LABEL = Pattern.compile("\\b(?:bluetooth|bt)\\b|\u84dd\u7259", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PLACEHOLDER = Pattern.compile("<?(?:not provided|unknown(?: (?:title|artist|song|track))?|null|n/?a)>?", Pattern.CASE_INSENSITIVE);
+    private static final int RETRY_MS = 30_000;
 
     /** The Bluetooth app on AutoChips head units, such as the 8227L, announces the song and whether it plays. */
     private static final String AUTOCHIPS = "com.autochips.bluetooth.avrcpct.AvrcpCtPlayerUtility.action.";
-    private static final Pattern TITLE = Pattern.compile("(?:(?<!sub|album|album_)title|(?:song|track|music)_?name)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern ARTIST = Pattern.compile("(?:(?<!album|album_)artist|singer)(?:_?name)?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TITLE = Pattern.compile("(?:(?<!sub|album|album_)title|(?:song|track|music)_?name|^song)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ARTIST = Pattern.compile("(?:(?<!album|album_)artist|singer|performer)(?:_?name)?$", Pattern.CASE_INSENSITIVE);
     private static final String BROWSER = "android.media.browse.MediaBrowserService";
 
     String title;
@@ -52,10 +65,16 @@ final class PhoneSong {
     private MediaBrowser browser;
     private boolean isListening;
     private boolean hasLooked;
+    private boolean hasFailed;
+    private long failedAt;
     private int messages;
+    /** The Bluetooth apps that came with this device, with their versions. */
+    private Map<String, String> apps = Collections.emptyMap();
     /** What this device's Bluetooth apps may announce, and the announcements that came: names and labels, never contents. */
-    private Set<String> names = new TreeSet<>();
+    private Set<String> names = Collections.emptySet();
+    private Set<String> others = Collections.emptySet();
     private final Set<String> heard = new LinkedHashSet<>();
+    private final Set<String> ignored = new LinkedHashSet<>();
 
     PhoneSong(Context context, Listener listener) {
         this.context = context;
@@ -64,20 +83,45 @@ final class PhoneSong {
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
-        public void onReceive(Context ignored, Intent intent) {
-            messages++;
+        public void onReceive(Context from, Intent intent) {
             Map<String, Object> extras = new HashMap<>();
             try {
-                Bundle bundle = intent.getExtras();
-                if (bundle != null) for (String key : bundle.keySet()) extras.put(key, bundle.get(key));
+                unpack(intent.getExtras(), extras);
             } catch (RuntimeException error) {
-                note(intent.getAction() + " (not readable)");
+                note(heard, intent.getAction() + " (not readable)");
                 return;
             }
-            note(intent.getAction() + " " + new TreeSet<>(extras.keySet()));
-            read(extras);
+            String line = intent.getAction() + " " + new TreeSet<>(extras.keySet());
+            if (isAboutMusic(intent.getAction(), extras.keySet())) {
+                messages++;
+                note(heard, line);
+                read(extras);
+            } else {
+                note(ignored, line);
+            }
         }
     };
+
+    /** Some apps pack the song into a bundle of its own. */
+    private static void unpack(Bundle bundle, Map<String, Object> extras) {
+        if (bundle == null) return;
+        for (String key : bundle.keySet()) {
+            Object value = bundle.get(key);
+            if (value instanceof Bundle && value != bundle && extras.size() < 100) unpack((Bundle) value, extras);
+            else extras.put(key, value);
+        }
+    }
+
+    /** A Bluetooth app also announces calls and contacts, which can have a title too. */
+    static boolean isAboutMusic(String action, Set<String> labels) {
+        if (action != null && Announcements.ABOUT_MUSIC.matcher(action).find()) return true;
+        for (String label : labels) if (ARTIST.matcher(label).find() || label.toLowerCase(Locale.ROOT).matches(".*(?:song|music|track|playback).*")) return true;
+        return false;
+    }
+
+    boolean isBluetooth(String app) {
+        return BLUETOOTH_APP.matcher(app).find() || apps.containsKey(app);
+    }
 
     void read(Map<String, Object> extras) {
         String before = title + "\n" + artist + "\n" + isPlaying;
@@ -102,16 +146,18 @@ final class PhoneSong {
     }
 
     private static boolean isText(Object value) {
-        return value == null || value instanceof CharSequence;
+        return value == null || value instanceof CharSequence || value instanceof byte[];
     }
 
-    private void note(String line) {
-        if (heard.size() < 12) heard.add(line);
+    private static void note(Set<String> list, String line) {
+        if (list.size() < 12) list.add(line);
     }
 
-    private static String words(Object value) {
-        String text = value instanceof CharSequence ? value.toString().trim() : "";
-        return text.isEmpty() || text.equalsIgnoreCase("Not Provided") || text.equalsIgnoreCase("unknown") ? null : text;
+    /** The text, unless it only says that there is none. */
+    static String words(Object value) {
+        String text = value instanceof CharSequence ? value.toString() : value instanceof byte[] ? new String((byte[]) value, StandardCharsets.UTF_8) : "";
+        text = text.trim();
+        return text.isEmpty() || PLACEHOLDER.matcher(text).matches() ? null : text;
     }
 
     void start() {
@@ -122,8 +168,25 @@ final class PhoneSong {
             isListening = true;
         }
         look();
+        connect();
+    }
+
+    /** The Bluetooth app may not be ready while the head unit is still starting. */
+    void retry() {
+        if (hasFailed && SystemClock.elapsedRealtime() - failedAt >= RETRY_MS) connect();
+    }
+
+    private void failed() {
+        browser = null;
+        session = null;
+        hasFailed = true;
+        failedAt = SystemClock.elapsedRealtime();
+    }
+
+    private void connect() {
         ComponentName service = browser == null ? service() : null;
         if (service == null) return;
+        hasFailed = false;
         browser = new MediaBrowser(context, service, new MediaBrowser.ConnectionCallback() {
             @Override
             public void onConnected() {
@@ -137,36 +200,79 @@ final class PhoneSong {
                 session = null;
                 listener.onSong();
             }
+
+            @Override
+            public void onConnectionFailed() {
+                if (browser != null) failed();
+            }
         }, null);
         try {
             browser.connect();
         } catch (RuntimeException error) {
-            browser = null;
+            failed();
         }
     }
 
-    /** Reading the Bluetooth apps takes a few seconds on a slow head unit, so it happens once and beside everything else. */
+    /**
+     * Reading the Bluetooth apps takes a while on a slow head unit, so it happens beside everything else and only once
+     * for each version of this app. A phone may already play by then, and some head units announce a song only once.
+     */
     private void look() {
-        if (hasLooked || Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return;
+        if (hasLooked) return;
         hasLooked = true;
+        SharedPreferences saved = context.getSharedPreferences("song-names", Context.MODE_PRIVATE);
+        String now = Build.FINGERPRINT + " " + updatedAt();
+        boolean isKnown = now.equals(saved.getString("for", null));
+        if (isKnown) listenFor(saved.getStringSet("names", names), saved.getStringSet("others", others));
         Handler main = new Handler(Looper.getMainLooper());
         Thread reader = new Thread(() -> {
-            Set<String> found = new TreeSet<>();
-            for (PackageInfo each : context.getPackageManager().getInstalledPackages(0)) {
-                boolean isBuiltIn = (each.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-                if (isBuiltIn && BLUETOOTH_APP.matcher(each.packageName).find()) Announcements.find(each.applicationInfo, found);
+            Map<String, String> found = new HashMap<>();
+            Set<String> music = new HashSet<>();
+            Set<String> rest = new HashSet<>();
+            PackageManager all = context.getPackageManager();
+            for (PackageInfo each : installed(all)) {
+                if ((each.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0) continue;
+                if (!BLUETOOTH_APP.matcher(each.packageName).find() && !BLUETOOTH_LABEL.matcher(all.getApplicationLabel(each.applicationInfo)).find()) continue;
+                found.put(each.packageName, each.versionName);
+                // Later versions of Android offer the song like any other player's, so there is nothing to listen for.
+                if (!isKnown && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) Announcements.find(each.applicationInfo, music, rest);
             }
-            main.post(() -> listenFor(found));
+            if (!music.isEmpty() || !rest.isEmpty()) saved.edit().putString("for", now).putStringSet("names", music).putStringSet("others", rest).apply();
+            main.post(() -> {
+                apps = found;
+                if (!isKnown) listenFor(music, rest);
+                if (isListening) connect();
+                listener.onSong();
+            });
         }, "bluetooth-apps");
         reader.setPriority(Thread.MIN_PRIORITY);
         reader.start();
     }
 
-    private void listenFor(Set<String> found) {
-        names = found;
-        if (!isListening || found.isEmpty()) return;
+    private static List<PackageInfo> installed(PackageManager all) {
+        try {
+            return all.getInstalledPackages(0);
+        } catch (RuntimeException error) {
+            return Collections.emptyList(); // Android was too busy to answer
+        }
+    }
+
+    private long updatedAt() {
+        try {
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException error) {
+            return 0;
+        }
+    }
+
+    private void listenFor(Set<String> music, Set<String> rest) {
+        names = music;
+        others = rest;
+        if (!isListening) return;
         IntentFilter filter = new IntentFilter();
-        for (String name : found) if (!name.startsWith(AUTOCHIPS + "ACTION_")) filter.addAction(name);
+        for (Set<String> each : Arrays.asList(music, rest)) {
+            for (String name : each) if (!name.startsWith(AUTOCHIPS + "ACTION_")) filter.addAction(name);
+        }
         if (filter.countActions() > 0) ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED);
     }
 
@@ -174,7 +280,7 @@ final class PhoneSong {
     private ComponentName service() {
         for (ResolveInfo found : context.getPackageManager().queryIntentServices(new Intent(BROWSER), 0)) {
             ApplicationInfo app = found.serviceInfo.applicationInfo;
-            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) == 0 || !BLUETOOTH_APP.matcher(app.packageName).find()) continue;
+            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) == 0 || !isBluetooth(app.packageName)) continue;
             return new ComponentName(app.packageName, found.serviceInfo.name);
         }
         return null;
@@ -186,20 +292,20 @@ final class PhoneSong {
         if (browser != null) browser.disconnect();
         browser = null;
         session = null;
+        hasFailed = false;
     }
 
     /** For finding out why a head unit shows no names. Says nothing about the phone or its music. */
     String details() {
-        StringBuilder apps = new StringBuilder();
-        for (PackageInfo each : context.getPackageManager().getInstalledPackages(0)) {
-            if (BLUETOOTH_APP.matcher(each.packageName).find()) apps.append("\n").append(each.packageName).append(" ").append(each.versionName);
-        }
+        StringBuilder known = new StringBuilder();
+        for (Map.Entry<String, String> app : new TreeMap<>(apps).entrySet()) known.append("\n  ").append(app.getKey()).append(" ").append(app.getValue());
         ComponentName service = service();
         return "Android " + Build.VERSION.RELEASE + " (" + Build.VERSION.SDK_INT + "), " + Build.MODEL + ", " + Build.ID +
-            "\nBluetooth apps:" + (apps.length() == 0 ? " none" : apps) +
+            "\nBluetooth apps:" + (apps.isEmpty() ? " none found yet" : known) +
             "\nMusic service: " + (service == null ? "none" : service.flattenToShortString() + (session == null ? ", no answer" : ", connected")) +
             "\nSong messages: " + messages + lines(heard, 6) +
-            "\nCould announce: " + (names.isEmpty() ? "nothing found" : names.size() + lines(names, 14));
+            "\nOther messages: " + ignored.size() + lines(ignored, 6) +
+            "\nCould announce: " + names.size() + " about music, " + others.size() + " others" + lines(new TreeSet<>(names), 10) + lines(new TreeSet<>(others), 10);
     }
 
     private static String lines(Set<String> all, int most) {

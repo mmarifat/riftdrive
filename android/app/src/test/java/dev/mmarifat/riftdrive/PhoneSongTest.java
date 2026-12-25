@@ -5,9 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.junit.Test;
@@ -66,6 +68,27 @@ public class PhoneSongTest {
         song.read(extras);
         assertEquals("A song", song.title);
         assertEquals("A band", song.artist);
+    }
+
+    @Test
+    public void takesNoPlaceholderForAName() {
+        for (String nothing : new String[] { "", "  ", "Unknown", "<unknown>", "Not Provided", "unknown artist", "null" }) assertNull(nothing, PhoneSong.words(nothing));
+        assertEquals("Unknown Pleasures", PhoneSong.words(" Unknown Pleasures\0"));
+        assertEquals("গান", PhoneSong.words("গান".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    public void ignoresTheTitleOfACall() {
+        assertFalse(PhoneSong.isAboutMusic("com.maker.bt.report", new HashSet<>(Arrays.asList("title", "number"))));
+        assertTrue(PhoneSong.isAboutMusic("com.maker.bt.report", new HashSet<>(Arrays.asList("title", "artist"))));
+        assertTrue(PhoneSong.isAboutMusic("com.maker.bt.report", new HashSet<>(Arrays.asList("music_info"))));
+        assertTrue(PhoneSong.isAboutMusic("com.maker.bt.MUSIC_INFO", new HashSet<>(Arrays.asList("title"))));
+    }
+
+    @Test
+    public void knowsBluetoothAppsByTheirLabel() {
+        for (String label : new String[] { "Bluetooth", "BT Music", "\u84dd\u7259\u97f3\u4e50" }) assertTrue(label, PhoneSong.BLUETOOTH_LABEL.matcher(label).find());
+        for (String label : new String[] { "Settings", "Subtitles", "Music" }) assertFalse(label, PhoneSong.BLUETOOTH_LABEL.matcher(label).find());
     }
 
     @Test

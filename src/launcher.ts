@@ -15,7 +15,7 @@ export interface Music {
   artist?: string;
   /** The package that is playing. */
   owner?: string;
-  /** Nothing says who is playing, and a phone is connected that can play through this device. */
+  /** It comes from a phone: the Bluetooth app plays it, or a phone is connected and nothing else says that it plays. */
   fromPhone?: boolean;
   image?: string;
 }

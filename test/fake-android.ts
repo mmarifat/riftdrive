@@ -34,7 +34,7 @@ export function fakeAndroid({ isHome = true, canSeeMusic = true, apps = HEAD_UNI
     music: async () => listeners.get('music')?.(canSeeMusic && music ? music : { playing: false }),
     control: async ({ action }) => void calls.push(action),
     askMusicAccess: async () => void calls.push('askMusicAccess'),
-    musicDetails: async () => ({ text: 'Android 6.0 (23), 8227L_demo\nBluetooth apps:\ncom.syu.bt 1.0\nMusic service: none\nSong messages: 2\n  com.syu.bt.MUSIC_INFO [bt_state, position]\nCould announce: 3\n  com.syu.bt.MUSIC_INFO\n  com.syu.bt.MUSIC_PLAY_STATE\n  com.syu.bt.TRACK_CHANGED\nRemote control: yes\nPlayers: none' }),
+    musicDetails: async () => ({ text: 'Android 6.0 (23), 8227L_demo\nBluetooth apps:\n  com.syu.bt 1.0\nMusic service: none\nSong messages: 2\n  com.syu.bt.MUSIC_INFO [bt_state, position]\nOther messages: 1\n  com.syu.bt.report [state]\nCould announce: 3 about music, 41 others\n  com.syu.bt.MUSIC_INFO\n  com.syu.bt.MUSIC_PLAY_STATE\n  com.syu.bt.TRACK_CHANGED\nRemote control: yes\nPlayers: none' }),
     addListener: async (event: string, listener: (event?: any) => void) => {
       listeners.set(event, listener);
       return { remove: async () => void listeners.delete(event) };

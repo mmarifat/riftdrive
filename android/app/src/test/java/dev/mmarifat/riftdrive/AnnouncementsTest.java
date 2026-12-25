@@ -13,8 +13,10 @@ import org.junit.Test;
 
 public class AnnouncementsTest {
 
+    private final Set<String> others = new TreeSet<>();
+
     /** Texts as a program file stores them: length, letters, zero. */
-    private static Set<String> found(String... texts) throws IOException {
+    private Set<String> found(String... texts) throws IOException {
         ByteArrayOutputStream file = new ByteArrayOutputStream();
         file.write(new byte[] { 'd', 'e', 'x', '\n', 0, 3 });
         for (String text : texts) {
@@ -23,7 +25,8 @@ public class AnnouncementsTest {
             file.write(0);
         }
         Set<String> names = new TreeSet<>();
-        Announcements.scan(new ByteArrayInputStream(file.toByteArray()), names);
+        others.clear();
+        Announcements.scan(new ByteArrayInputStream(file.toByteArray()), names, others);
         return names;
     }
 
@@ -39,7 +42,13 @@ public class AnnouncementsTest {
 
     @Test
     public void leavesOutEverythingElse() throws IOException {
-        assertEquals(new TreeSet<String>(), found("android.intent.action.MEDIA_BUTTON", "android.media.session.MediaSession", "com.maker.bt.action.CALL_STATE", "Lcom/maker/bt/MusicActivity;", "musicTitle", "A song title with spaces"));
+        assertEquals(new TreeSet<String>(), found("android.intent.action.MEDIA_BUTTON", "android.media.session.MediaSession", "Lcom/maker/bt/MusicActivity;", "musicTitle", "A song title with spaces"));
+    }
+
+    @Test
+    public void keepsNamesThatDoNotMentionMusicApart() throws IOException {
+        assertEquals(new TreeSet<String>(), found("com.maker.bt.report", "BT_CALL_STATE_CHANGED"));
+        assertEquals(new TreeSet<>(Arrays.asList("com.maker.bt.report")), others);
     }
 
     @Test

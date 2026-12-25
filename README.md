@@ -66,7 +66,7 @@ bun run share-apk
 
 Open the address it prints in the head unit's browser. Only that one file is shared, and sharing stops after 30 minutes.
 
-The app looks for that adapter each time it opens. While it isn't there, your trips, statistics, codes and servicing still work, and after three minutes the screen can switch off as usual. After 10 minutes without an answer from the car the app lets go of the adapter, so it can fall asleep instead of draining the battery. Opening the app, tapping the screen or waking the head unit connects it again.
+The app looks for that adapter each time it opens. While it isn't there, your trips, statistics, codes and servicing still work (on a head unit's home screen, under **Your car**), and after three minutes the screen can switch off as usual. After 10 minutes without an answer from the car the app lets go of the adapter, so it can fall asleep instead of draining the battery. Opening the app, tapping the screen or waking the head unit connects it again.
 
 RiftDrive only pairs a device you tap. If pairing fails, unplug the adapter for 10 seconds and try again. If the head unit has its own Bluetooth PIN setting, change that to 1234.
 
@@ -78,6 +78,7 @@ These adapters have a fixed PIN and answer anyone nearby, so unplug yours when y
 
 Under **Setup**, tap **Use RiftDrive as the home screen** and confirm Android's question. RiftDrive then opens when the head unit starts and when you press Home. The old home screen stays installed, and the same place in Setup switches back to it.
 
+- Without the adapter it is only a home screen: the time, the music and your apps. **Your car** in the sidebar opens the saved trips, codes and services, and is where you connect. Drive, Health, Trips and Care come back by themselves once the adapter answers, and leave three minutes after it is gone.
 - The home screen starts with shortcuts to your maps, music, phone and radio apps, if it recognises them. **All apps** lists the rest, and the pencil there lets you pick up to seven.
 - The music appears while something plays, including what your phone sends over Bluetooth if the head unit reports it to Android. It goes away a minute after it stops. To see the song and cover, tap **Show song names** there or under Setup and give RiftDrive notification access. It does not read your notifications. While a phone is connected for music, the buttons control the phone, except when RiftDrive can see that an app on the head unit is playing. The name of a song from a phone shows only if the head unit's own Bluetooth app announces it. Each maker does that differently, so on Android 8 and older RiftDrive looks in that app's program file for the announcements it can make, and listens for them.
 - Some head units lock their home screen. If Android keeps opening the old one, tap **Open home app settings** under Setup and pick RiftDrive there.

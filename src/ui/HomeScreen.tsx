@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { isBluetooth, MOST_SHORTCUTS, musicApp, shortcutsOf, suggestShortcuts, useLauncher, type InstalledApp, type Launcher, type MusicAction, type Use } from '../launcher';
 import type { Model } from '../model';
 import { BATTERY, PID_BY_KEY } from '../obd/pids';
-import type { Screen } from './App';
 import { useModel } from './context';
 import { Item } from './Drive';
 import { distanceUnit, duration, number, reading, speedUnit, toShown } from './format';
 import { judge } from './judge';
 import { Dialog, Figures, Icon } from './parts';
+import type { Screen } from './screens';
 import { Revs } from './Studio';
 
 /** Changes with the minute. Looks every second, because a head unit sleeps and gets its time corrected by GPS. */
@@ -74,7 +74,7 @@ function Hero({ model, is24Hour, onScreen }: { model: Model; is24Hour: boolean; 
     return (
       <section className="launch-hero" aria-label="Time">
         <time>{time(now, is24Hour)}</time>
-        {codes > 0 && (
+        {model.isLinked && codes > 0 && (
           <button className="secondary launch-codes" onClick={() => onScreen('codes')}>
             {codes === 1 ? '1 fault code to look at' : `${codes} fault codes to look at`}
           </button>
