@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RiftDrive</title>
+  <style>html { background: #080706; }</style>
+  <body style="display:none;margin:0;padding:32px;background:#080706;color:#f7f1ea;font:20px/1.5 sans-serif">
+    <h1>RiftDrive could not open</h1>
+    <p>This screen's "Android System WebView" is too old. Update it and Google Chrome in the Play Store, then open RiftDrive again.</p>
+    <p id="found"></p>
+    <script>
+      // Written for very old browsers. Before Android 8 Capacitor looks at Chrome's version, not at the one that draws the
+      // app, so this page can open for no reason. It stays hidden until it knows better.
+      var found = /Chrome\/(\d+)/.exec(navigator.userAgent);
+      if (found && Number(found[1]) >= 88) location.replace('/');
+      else {
+        document.body.style.display = 'block';
+        document.getElementById('found').textContent = 'RiftDrive needs version 88 or later. This screen has ' + (found ? 'version ' + found[1] : 'an unknown version') + '. ' + navigator.userAgent;
+      }
+    </script>
+  </body>
+</html>

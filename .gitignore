@@ -1,0 +1,15 @@
+node_modules
+dist
+.DS_Store
+ios/App/build
+ios/DerivedData
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+release
+ios/signing.xcconfig
+.claude
+*.keystore
+*.jks
+riftdrive-backup*

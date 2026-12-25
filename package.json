@@ -1,0 +1,40 @@
+{
+  "name": "riftdrive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && bun scripts/licences.mjs && vite build",
+    "test": "bun test",
+    "ios": "bun run build && cap sync ios && cap open ios",
+    "apk": "./scripts/build-apk.sh",
+    "share-apk": "bun scripts/share-apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "8",
+    "@capacitor-community/keep-awake": "8",
+    "@capacitor-community/text-to-speech": "8",
+    "@capacitor/android": "8",
+    "@capacitor/core": "8",
+    "@capacitor/filesystem": "8",
+    "@capacitor/ios": "8",
+    "@capacitor/share": "8",
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1",
+    "react": "19",
+    "react-dom": "19"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8",
+    "@types/bun": "^1.5.0",
+    "@types/d3-scale": "^4.0.9",
+    "@types/d3-shape": "^3.2.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">RiftDrive</string>
+    <string name="title_activity_main">RiftDrive</string>
+    <string name="package_name">dev.mmarifat.riftdrive</string>
+    <string name="custom_url_scheme">dev.mmarifat.riftdrive</string>
+    <string name="music_access">RiftDrive: show what is playing</string>
+</resources>
