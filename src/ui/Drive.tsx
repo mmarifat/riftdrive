@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Model } from '../model';
 import { BATTERY, PID_BY_KEY, PIDS, type Group, type Reading } from '../obd/pids';
 import { isPartial } from '../track/handled';
-import { dueState } from '../track/care';
+import { dueState, firstLimit } from '../track/care';
 import type { Gearbox } from '../track/cars';
 import { buckets, totals, within } from '../track/stats';
 import type { Screen } from './App';
@@ -112,7 +112,7 @@ function Home({ model, onScreen }: { model: Model; onScreen: (screen: Screen) =>
       <button onClick={() => onScreen('care')} data-level={next?.due.level}>
         <span>Next service</span>
         <strong>{next ? next.item.name : 'Not set'}</strong>
-        <span>{next ? dueText(next.due, true, model) : model.odometer === null ? 'Add your odometer' : 'Enter the last one'}</span>
+        <span>{next ? dueText(firstLimit(next.item, next.due), true, model) : model.odometer === null ? 'Add your odometer' : 'Enter the last one'}</span>
       </button>
     </section>
   );

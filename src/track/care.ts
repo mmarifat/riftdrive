@@ -60,6 +60,14 @@ export interface Due {
 
 const DAY = 86_400_000;
 
+/** Only the limit that is reached first, for places with room for one. */
+export function firstLimit(item: ServiceItem, due: Due): Due {
+  if (due.kmLeft === null || due.daysLeft === null) return due;
+  const byDistance = due.kmLeft / item.everyKm!;
+  const byTime = due.daysLeft / (item.everyMonths! * 30.44);
+  return byDistance <= byTime ? { ...due, daysLeft: null } : { ...due, kmLeft: null };
+}
+
 export function dueState(item: ServiceItem, odometer: number, now: number): Due {
   let kmLeft: number | null = null;
   let daysLeft: number | null = null;

@@ -283,6 +283,9 @@ p { max-width: 68ch; }
 .glance-item small { margin-left: 4px; font-size: 0.84rem; font-weight: 430; font-stretch: 100%; letter-spacing: 0; }
 .glance-item[data-bad] strong, .glance-item[data-bad] em, .home [data-level='due'] strong { color: var(--bad); }
 .home [data-level='soon'] strong { color: var(--warn); }
+/* Long service names and many fault codes take a second line instead of being cut. */
+.home strong, .home span:last-child { white-space: normal; overflow: visible; overflow-wrap: anywhere; text-wrap: balance; }
+.home strong { line-height: 1.2; }
 .glance-ask { grid-column: span 2; font-weight: 520; line-height: 1.25; }
 
 /* Android home screen: the clock or the speed in the light, the music beside it, and the apps along the bottom */

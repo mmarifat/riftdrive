@@ -3,7 +3,7 @@ import { fuelRate } from '../src/obd/fuel';
 import { MemoryBackend } from '../src/store/backend';
 import { Store } from '../src/store/store';
 import { AlertWatch, limitsFor } from '../src/track/alerts';
-import { calibration, DEFAULT_SERVICE, dueState, tankEconomies, type FillUp } from '../src/track/care';
+import { calibration, DEFAULT_SERVICE, dueState, firstLimit, tankEconomies, type FillUp } from '../src/track/care';
 import { TRIP_GAP_MS, TripRecorder, type OpenTrip, type Trip } from '../src/track/trip';
 import { serialCandidates } from '../src/transport/ble';
 
@@ -76,6 +76,24 @@ describe('care', () => {
     expect(dueState(oil, 110_000, T0).level).toBe('due');
     expect(dueState(oil, 101_000, T0 + 370 * 86_400_000).level).toBe('due');
     expect(dueState(DEFAULT_SERVICE[0]!, 104_000, T0).level).toBe('unknown');
+  });
+
+  test('the start screen shows the limit reached first', () => {
+    const DAY = 86_400_000;
+    const shown = (km: number, days: number) => {
+      const due = dueState(oil, km, T0 + days * DAY);
+      const first = firstLimit(oil, due);
+      expect(first.level).toBe(due.level);
+      return first.kmLeft !== null && first.daysLeft !== null ? 'both' : first.kmLeft !== null ? 'distance' : 'time';
+    };
+    expect(shown(108_000, 60)).toBe('distance');
+    expect(shown(102_000, 300)).toBe('time');
+    // Over in one way only: that is the one to show.
+    expect(shown(111_000, 60)).toBe('distance');
+    expect(shown(101_000, 400)).toBe('time');
+    const brakes = { ...DEFAULT_SERVICE.find((i) => i.id === 'brake')!, lastKm: 100_000, lastAt: T0 };
+    const due = dueState(brakes, 104_000, T0);
+    expect(firstLimit(brakes, due)).toEqual(due);
   });
   const fill = (id: string, km: number, litres: number, full = true): FillUp => ({ id, at: T0 + km * 1000, km, litres, cost: null, full });
   test('part fills count towards the next full tank', () => {

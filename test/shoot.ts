@@ -141,3 +141,27 @@ export async function spare(): Promise<string> {
   }
   return JSON.stringify({ least: Math.min(...Object.values(out).flatMap((v) => [v[0], v[1]])), toGauge: Math.min(...Object.values(out).map((v) => Number(v[2].split(' ')[1]))), out });
 }
+
+/** Makes each service the next one on the start screen in turn, and lists texts that are cut off there. Call it after `picture('start')`. */
+export async function services(): Promise<string> {
+  const { model } = (window as any).sim;
+  const screen = document.querySelector('.screen')!;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const cut: string[] = [];
+  let [tallest, chart, over] = [0, 9999, 0];
+  const all = model.records.service as { id: string; name: string }[];
+  // Just done, nearly due and long overdue: the last gives the longest text.
+  for (const [km, days] of [[3000, 100], [16000, 340], [120_000, 2400]] as const) {
+    for (const { id } of all) {
+      model.update('service', all.map((i) => ({ ...i, lastKm: i.id === id ? model.odometer - km : null, lastAt: i.id === id ? Date.now() - days * 86_400_000 : null })));
+      await wait(60);
+      for (const e of document.querySelectorAll<HTMLElement>('.home strong, .home span')) {
+        if (e.clientWidth && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 6)) cut.push(e.textContent!);
+      }
+      tallest = Math.max(tallest, document.querySelector('.home')!.getBoundingClientRect().height);
+      chart = Math.min(chart, document.querySelector('.stats svg')!.getBoundingClientRect().height);
+      over = Math.max(over, screen.scrollHeight - screen.clientHeight, screen.scrollWidth - screen.clientWidth);
+    }
+  }
+  return JSON.stringify({ size: [innerWidth, innerHeight], cut: [...new Set(cut)], tallest: Math.round(tallest), smallestChart: Math.round(chart), over });
+}
